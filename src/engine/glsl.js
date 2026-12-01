@@ -36,19 +36,19 @@ float inside1(float x, float lo, float hi, float s){ return smoothstep(lo - s, l
 int regionOf(vec3 P){ if (P.x > 300.) return 2; if (P.x < -14.9 && P.z < -20.) return 1; return 0; }
 
 vec3 fogColorAt(int reg, vec3 V){
-  if (reg == 2) return mix(vec3(.22,.29,.40), vec3(.70,.82,.96), uListen);
-  if (reg == 1) return vec3(.80,.86,.94);
-  return mix(vec3(.90,.94,.99), vec3(.92,.86,.80), uAfter*.35);
+  if (reg == 2) return mix(vec3(.18,.20,.25), vec3(.66,.74,.84), uListen);
+  if (reg == 1) return vec3(.78,.80,.82);
+  return mix(vec3(.85,.84,.81), vec3(.88,.79,.68), uAfter*.42);
 }
-float fogDensity(int reg){ return reg == 2 ? .010 : (reg == 1 ? .011 : .0052); }
+float fogDensity(int reg){ return reg == 2 ? .0095 : (reg == 1 ? .010 : .0048); }
 
 // analytic "softbox" environment for glass and polished speculars
 vec3 skyEnv(vec3 d){
   float h = d.y;
-  vec3 c = mix(vec3(.80,.86,.93), vec3(1.0,1.02,1.06), smoothstep(-.2, .6, h));
-  c += vec3(1.6,1.7,1.85) * smoothstep(.985, .999, abs(d.x)) * smoothstep(-.1,.3,h);   // tall softboxes
-  c += vec3(2.2) * smoothstep(.93, .99, h);                                            // overhead light
-  c *= mix(.35, 1., smoothstep(-.6, .05, h));
+  vec3 c = mix(vec3(.74,.76,.79), vec3(.94,.92,.88), smoothstep(-.2, .6, h));
+  c += vec3(1.05,1.02,0.96) * smoothstep(.985, .999, abs(d.x)) * smoothstep(-.1,.3,h);   // tall softboxes
+  c += vec3(1.35,1.30,1.22) * smoothstep(.93, .99, h);                                    // overhead light
+  c *= mix(.38, 1., smoothstep(-.6, .05, h));
   return c;
 }
 

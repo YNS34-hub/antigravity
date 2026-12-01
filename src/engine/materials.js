@@ -5,8 +5,8 @@ import { COMMON, LIGHTING } from './glsl.js';
 export const U = {
   uTime: { value: 0 },
   uSun: { value: new THREE.Vector3(0.06, 0.94, -0.34).normalize() },
-  uSunCol: { value: new THREE.Color(1.0, 0.98, 0.92).multiplyScalar(3.8) },
-  uSkyCol: { value: new THREE.Color(0.86, 0.92, 1.0).multiplyScalar(0.95) },
+  uSunCol: { value: new THREE.Color(1.0, 0.94, 0.84).multiplyScalar(2.25) },
+  uSkyCol: { value: new THREE.Color(0.84, 0.86, 0.89).multiplyScalar(0.74) },
   uAudio: { value: new THREE.Vector4() },
   uFins: { value: null },
   uListen: { value: 0 },
@@ -139,13 +139,13 @@ void main(){
   vec2 suv = gl_FragCoord.xy / uRes;
   vec2 wob = (vec2(vnoise(q*1.7), vnoise(q*1.7+9.)) - .5) * .006;
   vec3 refl = texture2D(uRefl, suv + wob, rough * 14. + 0.4).rgb;
-  float k = mix(.20, 1., F) * uPolish * (1. - joint * .8) * uReflOn;
-  col = mix(col, refl, clamp(k, 0., .92));
-  col *= 1. - joint * .10;
-  // the cursor: a hairline ring drawn in the stone itself
+  float k = mix(.14, .68, F) * uPolish * (1. - joint * .75) * uReflOn;
+  col = mix(col, refl, clamp(k, 0., .74));
+  col *= 1. - joint * .12;
+  // the cursor: a warm hairline ring drawn in the stone itself
   float cr = length(P.xz - uCursor.xz);
-  float ring = smoothstep(.022, 0., abs(cr - .34)) + smoothstep(.06, 0., cr) * .5;
-  col = mix(col, vec3(1.25, 1.42, 1.65) * (0.6 + 0.6*uListen), ring * uCursor.w * .85);
+  float ring = smoothstep(.022, 0., abs(cr - .34)) + smoothstep(.06, 0., cr) * .45;
+  col = mix(col, vec3(1.18, 1.02, 0.76) * (0.7 + 0.4*uListen), ring * uCursor.w * .75);
   gl_FragColor = vec4(applyFog(col, P), 1.);
 }`;
 

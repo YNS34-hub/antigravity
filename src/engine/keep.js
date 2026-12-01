@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { glassMat, U } from './materials.js';
+import { glassMat } from './materials.js';
 import { L_GLASS } from './pipeline.js';
 
 export class KeepInteraction {
@@ -9,60 +9,49 @@ export class KeepInteraction {
     this.pipeline = pipeline;
     this.corridor = corridor;
 
+    this.enabled = false; // Enabled only after entering palace and moving at least once
     this.charge = 0; // 0..1
-    this.isCharging = false;
     this.stillDuration = 0;
     this.lastCamPos = new THREE.Vector3();
-    this.lastCamRot = new THREE.Euler();
 
-    this.flash = 0; // 1 -> 0 decay
+    this.flash = 0;
     this.keptPanes = [];
     this.memoryCount = 0;
 
-    // UI elements
     this.chargeRing = document.getElementById('charge');
     this.cursorEl = document.getElementById('cursor');
 
-    // Initial silent capture of arrival moment (Memory #0)
     this.arrivalCaptured = false;
-    this.arrivalTimer = 1.2;
+    this.arrivalTimer = 1.4;
   }
 
-  update(dt, isMoving, onKeepTriggered) {
-    // 1. Decay flash
-    if (this.flash > 0.001) {
-      this.flash -= dt * 2.8;
-      if (this.flash < 0) this.flash = 0;
-    }
-
-    // 2. Check stillness
-    const posDelta = this.cam.position.distanceTo(this.lastCamPos);
+  activate() {
+    this.enabled = true;
+    this.stillDuration = 0;
+    this.charge = 0;
     this.lastCamPos.copy(this.cam.position);
+  }
 
-    if (posDelta < 0.005 && !isMoving) {
-      this.stillDuration += dt;
-      if (this.stillDuration > 2.8) {
-        // Begin charging Keep
-        this.charge += dt * 0.55;
-        this.cursorEl?.classList.add('hold');
-        if (this.charge >= 1.0) {
-          this.triggerKeep();
-          if (onKeepTriggered) onKeepTriggered();
-        }
-      }
-    } else {
-      this.stillDuration = 0;
-      this.charge = Math.max(0, this.charge - dt * 2.5);
-      this.cursorEl?.classList.remove('hold');
-    }
-
-    // Update cursor charge SVG dashoffset
+  resetHold() {
+    this.stillDuration = 0;
+    this.charge = 0;
+    this.cursorEl?.classList.remove('hold');
     if (this.chargeRing) {
-      const offset = 106.8 * (1.0 - this.charge);
-      this.chargeRing.style.strokeDashoffset = offset.toFixed(1);
+      this.chargeRing.style.strokeDashoffset = '106.8';
+    }
+  }
+
+  update(dt, isMoving, canCharge, onKeepTriggered) {
+    if (this.flash > 0.001) {
+      this.flash = Math.max(0, this.flash - dt * 2.8);
     }
 
-    // Handle initial silent capture for Corridor landmark
+    if (!this.enabled) {
+      this.lastCamPos.copy(this.cam.position);
+      return;
+    }
+
+    // Silent arrival capture for the Infinite Corridor once inside the palace
     if (!this.arrivalCaptured) {
       this.arrivalTimer -= dt;
       if (this.arrivalTimer <= 0) {
@@ -71,17 +60,41 @@ export class KeepInteraction {
       }
     }
 
-    // Check interaction with existing kept panes
+    const posDelta = this.cam.position.distanceTo(this.lastCamPos);
+    this.lastCamPos.copy(this.cam.position);
+
+    if (canCharge && posDelta < 0.004 && !isMoving) {
+      this.stillDuration += dt;
+      if (this.stillDuration > 3.6) {
+        this.charge += dt * 0.48;
+        this.cursorEl?.classList.add('hold');
+        if (this.charge >= 1.0) {
+          this.stillDuration = 0;
+          this.triggerKeep();
+          if (onKeepTriggered) onKeepTriggered();
+        }
+      }
+    } else {
+      this.stillDuration = 0;
+      this.charge = Math.max(0, this.charge - dt * 2.8);
+      this.cursorEl?.classList.remove('hold');
+    }
+
+    if (this.chargeRing) {
+      const offset = 106.8 * (1.0 - this.charge);
+      this.chargeRing.style.strokeDashoffset = offset.toFixed(1);
+    }
+
     this.checkPaneProximity();
   }
 
   triggerKeep() {
     this.charge = 0;
-    this.flash = 1.0;
+    this.flash = 0.85;
     this.memoryCount++;
 
-    // Create target to capture pre-tonemap HDR scene
-    const W = 1024, H = 576;
+    const W = 1024;
+    const H = 576;
     const captureRT = new THREE.WebGLRenderTarget(W, H, {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
@@ -90,10 +103,8 @@ export class KeepInteraction {
       generateMipmaps: true,
     });
 
-    // Request pipeline capture on next render pass
     this.pendingCapture = captureRT;
 
-    // Create 3D floating memory pane
     const aspect = 16 / 9;
     const h = 1.8;
     const w = h * aspect;
@@ -105,7 +116,6 @@ export class KeepInteraction {
     const paneGeo = new THREE.BoxGeometry(w, h, 0.1);
     const pane = new THREE.Mesh(paneGeo, mGlass);
 
-    // Place pane 2.8m in front of camera, hovering at y = 0.35m base (memory rule)
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.cam.quaternion);
     const targetPos = this.cam.position.clone().addScaledVector(fwd, 2.8);
     targetPos.y = 0.35 + h / 2;
@@ -124,7 +134,8 @@ export class KeepInteraction {
   }
 
   captureArrivalMemory() {
-    const W = 1024, H = 576;
+    const W = 1024;
+    const H = 576;
     const arrivalRT = new THREE.WebGLRenderTarget(W, H, {
       type: THREE.HalfFloatType,
       format: THREE.RGBAFormat,
@@ -134,8 +145,6 @@ export class KeepInteraction {
     });
 
     this.pendingCapture = arrivalRT;
-
-    // Send arrival memory texture to hang in the Infinite Corridor
     if (this.corridor) {
       this.corridor.setHangingMemory(arrivalRT.texture);
     }
@@ -145,7 +154,6 @@ export class KeepInteraction {
     for (let i = this.keptPanes.length - 1; i >= 0; i--) {
       const p = this.keptPanes[i];
       const dist = this.cam.position.distanceTo(p.mesh.position);
-      // If player steps through pane, dissolve and return
       if (dist < 1.1) {
         const mat = p.mesh.material;
         mat.uniforms.uDissolve.value = Math.min(1.0, mat.uniforms.uDissolve.value + 0.05);

@@ -1,117 +1,56 @@
-## Live Preview
+# 记忆殿堂 · THE MEMORY PALACE — REBORN
 
-https://yns34-hub.github.io/antigravity/
+> *“Memory does not obey geometry. A room can feel larger inside than outside; corridors loop back altered; doorways lead somewhere different the second time.”*  
+> 「记忆从不服从几何——厅堂之内可阔于其外，同一扇门扉二次穿过已通往异境。」
 
-﻿# THE MEMORY PALACE — REBORN
-
-> *"Memory does not obey geometry. A room can feel larger inside than outside; corridors can loop back altered; doorways can lead somewhere different the second time; music can reshape architecture."*
-
----
-
-## 🏛️ Architectural Overview
-
-**THE MEMORY PALACE — REBORN** is a next-generation browser-based spatial web experience built with **Three.js** and bespoke custom WebGL shaders. It departs entirely from conventional portfolio cards, low-poly apartments, and generic showcases, embodying an impossible, quiet-luxury architectural memory space.
-
-### 1. Visual Identity & Palette
-- **Aesthetic**: Luminous white limestone, pale blue atmospheric light, polished wet-look stone reflections, volumetric sunlight shafts, crisp architectural shadows.
-- **Strictly Avoided**: Generic dark cyberpunk, neon purple glows, low-poly gamification, grey corporate flatness.
-- **The Memory Rule**: Iconic memory objects and panes hover exactly **0.35m** above the floor without visible mechanical supports.
+**Live Exhibition · 在线展览**：https://yns34-hub.github.io/antigravity/
 
 ---
 
-## 🌌 The Three Architectural Spaces
+## 视觉预览 · Visual Preview
 
-### I. The Atrium (`I · The Atrium`)
-- **Dimensions**: 14m wide × 64m long × 32m monumental ceiling height.
-- **Lighting**: Overhead transverse ceiling slots (2.2m aperture, 1.5m slab depth) cast crisp geometric sunlight bars every 5m along the floor.
-- **The Hovering Monolith**: A 10m tall polished glass monolith suspended at 0.35m at the hall's terminus, acting as a portal threshold.
-- **The Cantilevered Stair**: A soaring spiral stone stair cantilevering out from the right colonnade with zero vertical supports.
-- **Wall Exhibits**: Recessed camera-obscura light alcoves projecting personal creative milestones (`VOID // ECHO`, `CHRONO // SPHERE`, `SYNAPSE // NEURAL`) directly into the stone grain, accompanied by subtle museum typography.
-- **The Afterglow**: Stepping through the third portal returns the visitor to the Atrium at dusk—bathed in golden atmospheric light with the floating stair permanently materialized.
+| 开场序幕 · Curatorial Prologue | I · 中庭与折射巨石 · The Atrium |
+| :---: | :---: |
+| ![Prologue](docs/screenshots/00-prologue.png) | ![Atrium](docs/screenshots/01-atrium-entry.png) |
 
-### II. The Listening Room (`II · The Listening Room`)
-- **The Rotunda**: 28m diameter cylindrical chamber capped by an oculus skylight.
-- **96 Breathing Stone Fins**: Instanced architectural fins (`InstancedMesh` with GPU-driven rotation) that physically twist and breathe in harmonic response to sound frequencies.
-- **The Acoustic Mirror**: An 8.4m concave stone parabolic dish levitating at 0.35m, inscribed with glowing concentric micro-acoustic rings and a levitating crystal core.
-- **Acoustic Reactivity**: Supports real-time generative harmonic drone synthesis (55Hz–440Hz partials) as well as drag-and-drop audio ingestion to reshape the architecture with custom music.
-
-### III. The Infinite Corridor (`III · The Infinite Corridor`)
-- **Non-Euclidean Topology**: A seamless corridor loop where turning right four times brings you not back to where you started, but to an altered architectural state.
-- **Slit Wall Illumination**: Knife-edge light slits slicing through the side walls into pure light voids.
-- **Hanging Memory Artifact**: Displays previous captured HDR memory panes suspended at 0.35m along the corridor progression.
+| II · 聆听室与声学镜 · Listening Room | III · 无尽回廊 · Infinite Corridor |
+| :---: | :---: |
+| ![Listening Room](docs/screenshots/03-listening-room.png) | ![Infinite Corridor](docs/screenshots/04-infinite-corridor.png) |
 
 ---
 
-## 💎 Signature Interaction: The Keep
+## 空间结构 · The Three Architectural Spaces
 
-- **Hold Still to Keep**: Standing completely still for 2.8 seconds causes the peripheral viewport to charge with luminous energy. At full charge, an uncompressed pre-tonemapped HDR snapshot of the scene is captured into a physical floating glass pane hovering at 0.35m.
-- **Dissolving Back**: Walking directly into a Kept Memory pane causes the glass to refract and dissolve space back into that exact captured moment.
-
----
-
-## ⚡ Performance & Rendering Pipeline
-
-Tested on physical hardware: **NVIDIA GeForce GTX 1650 Direct3D11**:
-
-| Space | Target FPS | Measured FPS | Worst Frame Time |
-|---|---|---|---|
-| **Atrium Vestibule** | ≥ 45 FPS | **144.7 FPS** | 7.1 ms |
-| **Atrium Hall** | ≥ 45 FPS | **145.4 FPS** | 7.6 ms |
-| **Listening Room Rotunda** | ≥ 45 FPS | **144.8 FPS** | 7.3 ms |
-| **Infinite Corridor** | ≥ 45 FPS | **145.8 FPS** | 7.1 ms |
-
-Exceeds the 45 FPS performance budget by **over 3×**.
-
-### Custom WebGL Pipeline Architecture
-1. **Planar Reflection Pass**: Render target mirroring ground plane geometry for wet-stone reflections.
-2. **Opaque & Floor Pass**: Analytical lighting, directional sunlight, and ambient bounce.
-3. **Glass Refraction Pass**: Dual-sided glass refraction with chromatic dispersion.
-4. **Non-Euclidean Portal Pass**: Oblique near-plane clipped projection matrix rendering destination space directly through the glass Monolith.
-5. **Quarter-Resolution Raymarched Volumetrics**: Analytical Henyey-Greenstein scattering with dithered ray marching.
-6. **HDR Dual-Filter Bloom Chain**: Downsample/upsample mip pyramid for natural glow.
-7. **Filmic ACES Composite**: ACES tonemapping, cool shadow lift, subtle film grain, and architectural tilt-shift vertical alignment.
+- **I · 中庭（The Atrium）**：`14m × 70m × 32m` 石灰石纪念性长厅，顶部格栅天光每 `5m` 投下节奏光带；末端悬浮 `0.35m` 的低铁玻璃巨石实时折射对侧空间，侧壁投影着个人数字实验作品，穿过回廊重返时整座中庭会化作温暖余晖。
+- **II · 聆听室（The Listening Room）**：直径 `28m` 的圆厅与天眼采光孔，环绕 `96` 道随声波频率呼吸开合的石翼；中央悬浮 `8.4m` 抛物面声学反射镜，支持内置生成式泛音合奏或拖入本地音频重塑空间光影。
+- **III · 无尽回廊（The Infinite Corridor）**：非欧几里得环形折叠回廊，连续转弯后会悄悄改变光向与色调，并将你留存的 HDR 记忆玻璃悬置在廊道前方。
 
 ---
 
-## 🚀 Quick Start
+## 技术管线 · Rendering Architecture
 
-### Prerequisites
-- Node.js (v18+)
-- Modern WebGL2 browser (Chrome, Edge, Firefox, Safari)
+- **WebGL2 多通道管线**：平面镜面反射 → 实体与石材微理着色 → 斜近裁剪面非欧传送门（Lengyel Oblique Near Plane）→ 双面低铁玻璃色散折射 → 1/4 分辨率体积光步进 → HDR 泛光金字塔 → ACES 电影级色调映射。
+- **策展式双语 HUD**：米白宋体中文与 Cormorant Garamond 斜体、低饱和深棕灰柔幕与哑金细线系统。
 
-### Installation
+---
+
+## 本地开发 · Quick Start
+
 ```bash
-git clone <repo-url> memory-palace-reborn
-cd memory-palace-reborn
+git clone https://github.com/YNS34-hub/antigravity.git
+cd antigravity
 npm install
-```
-
-### Development
-```bash
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
 
-### Production Build & Preview
+生产构建与本地真机截图验证：
+
 ```bash
 npm run build
-npx serve dist
+npm run preview
+npm run qa:shots
 ```
 
----
+## License
 
-## 🎮 Interaction Controls
-
-| Action | Control |
-|---|---|
-| **Stroll** | `W`, `A`, `S`, `D` or Arrow Keys |
-| **Glide** | Click anywhere on the floor |
-| **Look** | Click & drag mouse / trackpad |
-| **Keep Memory** | Hold completely still for 2.8s |
-| **Audio Toggle** | Click `Sound on / off` in lower right |
-| **Custom Music** | Drag & drop any `.mp3` / `.wav` onto the screen |
-
----
-
-## 📄 License
-MIT
+[MIT](LICENSE) © 2026 Jie Tian (YNS34-hub)

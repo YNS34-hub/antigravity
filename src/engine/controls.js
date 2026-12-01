@@ -6,45 +6,49 @@ export class ArchitecturalControls {
     this.cam = camera;
     this.dom = domElement;
 
-    // Architectural eye level & FOV
-    this.eyeHeight = 1.62;
-    this.targetPos = new THREE.Vector3(0, this.eyeHeight, 18.0); // start at vestibule entrance
+    // Architectural eye level & wide Atrium perspective entry
+    this.eyeHeight = 1.66;
+    this.targetPos = new THREE.Vector3(0, this.eyeHeight, 7.2);
     this.cam.position.copy(this.targetPos);
 
-    this.yaw = 0; // facing -Z (down the monumental Atrium)
+    this.yaw = 0; // facing -Z down the monumental Atrium
     this.targetYaw = 0;
-    this.pitch = 0;
-    this.targetPitch = 0;
+    this.pitch = 0.03;
+    this.targetPitch = 0.03;
     this.lensShiftY = 0;
     this.targetLensShiftY = 0;
 
+    // Prologue lock & interaction tracking
+    this.isLocked = true;
+    this.hasInteracted = false;
+
     // Mouse & Parallax
-    this.mouseNorm = new THREE.Vector2(0, 0); // -1..1
+    this.mouseNorm = new THREE.Vector2(0, 0);
     this.isDragging = false;
     this.lastMouse = new THREE.Vector2();
+    this.dragStartTime = 0;
+    this.dragStartPos = new THREE.Vector2();
 
     // Movement keys
     this.keys = { w: false, a: false, s: false, d: false };
-    this.moveSpeed = 4.2; // m/s
+    this.moveSpeed = 4.4;
     this.glideTarget = null;
 
     // Floor picking
     this.raycaster = new THREE.Raycaster();
     this.floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-    // Collision boundaries (per space)
-    this.activeSpace = 0; // 0=Atrium, 1=Listening, 2=Corridor
-
     this.bindEvents();
   }
 
   bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (this.isLocked) return;
       const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'arrowup') this.keys.w = true;
-      if (k === 's' || k === 'arrowdown') this.keys.s = true;
-      if (k === 'a' || k === 'arrowleft') this.keys.a = true;
-      if (k === 'd' || k === 'arrowright') this.keys.d = true;
+      if (k === 'w' || k === 'arrowup') { this.keys.w = true; this.hasInteracted = true; }
+      if (k === 's' || k === 'arrowdown') { this.keys.s = true; this.hasInteracted = true; }
+      if (k === 'a' || k === 'arrowleft') { this.keys.a = true; this.hasInteracted = true; }
+      if (k === 'd' || k === 'arrowright') { this.keys.d = true; this.hasInteracted = true; }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -61,50 +65,54 @@ export class ArchitecturalControls {
       const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
       this.mouseNorm.set(nx, ny);
 
+      if (this.isLocked) return;
+
       if (this.isDragging) {
         const dx = e.clientX - this.lastMouse.x;
         const dy = e.clientY - this.lastMouse.y;
         this.lastMouse.set(e.clientX, e.clientY);
 
+        if (Math.hypot(dx, dy) > 1.5) this.hasInteracted = true;
         this.targetYaw -= dx * 0.0028;
 
-        // Architectural lens shift: vertical motion shifts the lens first to preserve parallel vertical lines
+        // Architectural lens shift: vertical motion shifts the lens first to preserve parallel verticals
         const shiftDelta = dy * 0.0018;
-        if (Math.abs(this.targetLensShiftY + shiftDelta) < 0.35) {
+        if (Math.abs(this.targetLensShiftY + shiftDelta) < 0.32) {
           this.targetLensShiftY += shiftDelta;
         } else {
-          this.targetPitch += dy * 0.0012;
-          this.targetPitch = THREE.MathUtils.clamp(this.targetPitch, -0.4, 0.4);
+          this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * 0.0012, -0.38, 0.38);
         }
       }
 
-      // Update cursor floor hit for hairline ring in shader
       this.updateCursorFloorHit();
     });
 
     this.dom.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) { // left click
+      if (this.isLocked) return;
+      if (e.button === 0) {
         this.isDragging = true;
         this.lastMouse.set(e.clientX, e.clientY);
         this.dragStartTime = performance.now();
-        this.dragStartPos = new THREE.Vector2(e.clientX, e.clientY);
+        this.dragStartPos.set(e.clientX, e.clientY);
       }
     });
 
     window.addEventListener('pointerup', (e) => {
       if (this.isDragging) {
         this.isDragging = false;
+        if (this.isLocked) return;
         const dist = Math.hypot(e.clientX - this.dragStartPos.x, e.clientY - this.dragStartPos.y);
         const elapsed = performance.now() - this.dragStartTime;
-        // If click was short and static, treat as click-to-glide
         if (dist < 6 && elapsed < 350) {
+          this.hasInteracted = true;
           this.onFloorClick();
         }
       }
     });
 
     this.dom.addEventListener('wheel', (e) => {
-      // Smooth drift along camera forward
+      if (this.isLocked) return;
+      this.hasInteracted = true;
       const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
       const delta = Math.sign(e.deltaY) * -1.8;
       this.targetPos.addScaledVector(fwd, delta);
@@ -128,36 +136,54 @@ export class ArchitecturalControls {
     const hitPoint = new THREE.Vector3();
     const hit = this.raycaster.ray.intersectPlane(this.floorPlane, hitPoint);
     if (hit) {
-      // Set glide target at eye height
       this.glideTarget = new THREE.Vector3(hitPoint.x, this.eyeHeight, hitPoint.z);
     }
   }
 
+  teleportTo(x, y, z, yaw = 0, pitch = 0.02) {
+    this.targetPos.set(x, y, z);
+    this.cam.position.set(x, y, z);
+    this.yaw = yaw;
+    this.targetYaw = yaw;
+    this.pitch = pitch;
+    this.targetPitch = pitch;
+    this.lensShiftY = 0;
+    this.targetLensShiftY = 0;
+    this.glideTarget = null;
+  }
+
   constrainPosition(pos) {
-    // Spatial boundary constraints
     if (pos.x > 300.0) {
-      // Listening Room (center 400,0,0, radius 13m)
       const dx = pos.x - 400.0;
       const dz = pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > 12.8) {
-        const k = 12.8 / d;
+      if (d > 12.6) {
+        const k = 12.6 / d;
         pos.x = 400.0 + dx * k;
         pos.z = dz * k;
       }
+      pos.y = this.eyeHeight;
     } else if (pos.x < -14.5 && pos.z < -20.0) {
-      // Corridor
       pos.y = this.eyeHeight;
     } else {
-      // Atrium: X in [-12.8, 12.8], Z in [-57.5, 20.0]
-      pos.x = THREE.MathUtils.clamp(pos.x, -12.8, 12.8);
+      pos.x = THREE.MathUtils.clamp(pos.x, -12.6, 12.6);
       pos.z = THREE.MathUtils.clamp(pos.z, -57.5, 20.0);
       pos.y = this.eyeHeight;
     }
   }
 
-  update(dt) {
-    // 1. WASD movement
+  update(dt, elapsedTime = 0) {
+    if (this.isLocked) {
+      // Gentle breathing preview behind the prologue veil
+      const swayX = Math.sin(elapsedTime * 0.22) * 0.45;
+      const swayZ = 7.2 + Math.cos(elapsedTime * 0.18) * 0.6;
+      this.cam.position.set(swayX, this.eyeHeight + 0.08, swayZ);
+      this.cam.rotation.set(0.03 + Math.sin(elapsedTime * 0.2) * 0.008, Math.sin(elapsedTime * 0.16) * 0.035, 0);
+      this.cam.updateProjectionMatrix();
+      this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+      return;
+    }
+
     const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
 
@@ -173,7 +199,6 @@ export class ArchitecturalControls {
       this.glideTarget = null;
     }
 
-    // 2. Click-to-glide interpolation
     if (this.glideTarget) {
       const d = this.targetPos.distanceTo(this.glideTarget);
       if (d < 0.1) {
@@ -187,24 +212,20 @@ export class ArchitecturalControls {
 
     this.constrainPosition(this.targetPos);
 
-    // 3. Smooth Camera position & rotation damping
-    const smooth = 0.12;
+    const smooth = Math.min(1, dt * 7.5);
     this.cam.position.lerp(this.targetPos, smooth);
 
     this.yaw += (this.targetYaw - this.yaw) * smooth;
     this.pitch += (this.targetPitch - this.pitch) * smooth;
     this.lensShiftY += (this.targetLensShiftY - this.lensShiftY) * smooth;
 
-    // Apply cursor parallax (±3.5 deg yaw, ±2.5 deg pitch)
-    const parallaxYaw = this.mouseNorm.x * 0.055;
-    const parallaxPitch = this.mouseNorm.y * 0.035;
+    const parallaxYaw = this.mouseNorm.x * 0.045;
+    const parallaxPitch = this.mouseNorm.y * 0.028;
 
     this.cam.rotation.set(0, 0, 0);
     this.cam.rotation.y = this.yaw + parallaxYaw;
     this.cam.rotation.x = this.pitch + parallaxPitch;
 
-    // 4. Architectural Tilt-Shift (keep vertical pillars straight)
-    // Modify projection matrix elements to achieve optical vertical shift
     this.cam.updateProjectionMatrix();
     this.cam.projectionMatrix.elements[9] += this.lensShiftY;
     this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();

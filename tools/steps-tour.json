@@ -1,0 +1,19 @@
+[
+  { "wait": 1600 },
+  { "shot": "00-prologue" },
+  { "click": [800, 625] },
+  { "wait": 1300 },
+  { "fps": 600, "label": "Atrium Entry" },
+  { "shot": "01-atrium-entry" },
+  { "eval": "window.palace.controls.teleportTo(0, 1.66, -15.5, 0, 0.04);" },
+  { "wait": 900 },
+  { "shot": "02-monolith-stair" },
+  { "eval": "window.palace.jumpToSpace(1);" },
+  { "wait": 1100 },
+  { "fps": 600, "label": "Listening Room" },
+  { "shot": "03-listening-room" },
+  { "eval": "window.palace.jumpToSpace(2);" },
+  { "wait": 1100 },
+  { "fps": 600, "label": "Infinite Corridor" },
+  { "shot": "04-infinite-corridor" }
+]

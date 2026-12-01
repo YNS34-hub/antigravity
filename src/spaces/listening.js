@@ -40,7 +40,7 @@ export class ListeningRoom {
 
     // 1. Concentric Radial Floor
     const floorGeo = new THREE.CircleGeometry(R + 0.5, 64);
-    const mFloor = floorMat({ albedo: [0.78, 0.79, 0.81], polish: 0.98, pattern: 2 });
+    const mFloor = floorMat({ albedo: [0.74, 0.72, 0.69], polish: 0.76, pattern: 2 });
     const floor = new THREE.Mesh(floorGeo, mFloor);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(C.x, 0, C.z);
@@ -49,7 +49,7 @@ export class ListeningRoom {
 
     // 2. Ceiling with Central Oculus (4m diameter)
     const ceilGeo = new THREE.RingGeometry(2.0, R + 0.5, 64, 4);
-    const mStone = stoneMat({ albedo: [0.82, 0.81, 0.80], joint: 1.0 });
+    const mStone = stoneMat({ albedo: [0.80, 0.78, 0.74], joint: 1.0 });
     const ceil = new THREE.Mesh(ceilGeo, mStone);
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set(C.x, H, C.z);
@@ -58,7 +58,7 @@ export class ListeningRoom {
 
     // Oculus Skylight
     const oculusGeo = new THREE.CircleGeometry(2.1, 32);
-    const mOculus = emitMat({ a: [0.98, 0.99, 1.0], intensity: 4.8, audio: 0.6 });
+    const mOculus = emitMat({ a: [0.96, 0.93, 0.87], intensity: 2.3, audio: 0.5 });
     const oculus = new THREE.Mesh(oculusGeo, mOculus);
     oculus.rotation.x = Math.PI / 2;
     oculus.position.set(C.x, H + 0.1, C.z);
@@ -68,12 +68,12 @@ export class ListeningRoom {
     // 3. Outer Luminous Chamber Shell (visible through the 96 breathing fins)
     const shellGeo = new THREE.CylinderGeometry(R + 2.2, R + 2.2, H, 64, 1, true);
     const mShell = emitMat({
-      a: [0.70, 0.84, 1.0],
-      b: [0.95, 0.98, 1.0],
-      intensity: 3.2,
+      a: [0.74, 0.81, 0.89],
+      b: [0.94, 0.91, 0.85],
+      intensity: 1.65,
       y0: 0,
       y1: H,
-      audio: 1.2
+      audio: 0.9
     });
     const shell = new THREE.Mesh(shellGeo, mShell);
     shell.position.set(C.x, H / 2, C.z);

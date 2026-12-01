@@ -1,3 +1,8 @@
 ﻿node_modules/
+dist/
+.vite/
+shots/
+shots-reborn/
 .DS_Store
 *.log
+*.local

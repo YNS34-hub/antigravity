@@ -70,9 +70,9 @@ export class InfiniteCorridor {
       group.add(post);
     }
 
-    // Luminous sky behind slit wall
-    const skyBackGeo = new THREE.PlaneGeometry(L + 6, H + 4);
-    const mSky = emitMat({ a: [0.90, 0.94, 1.0], b: [0.78, 0.88, 1.02], intensity: 3.8, y0: 0, y1: H });
+    // Luminous sky behind slit wall (trimmed to leg bounds so it never protrudes into Atrium)
+    const skyBackGeo = new THREE.PlaneGeometry(L - 0.6, H + 2);
+    const mSky = emitMat({ a: [0.89, 0.88, 0.86], b: [0.74, 0.80, 0.88], intensity: 1.85, y0: 0, y1: H });
     const skyBack = new THREE.Mesh(skyBackGeo, mSky);
     skyBack.position.set(L / 2, H / 2, -W / 2 - 2.5);
     skyBack.layers.set(L_OPAQUE);
@@ -93,20 +93,20 @@ export class InfiniteCorridor {
   }
 
   setupLegTransforms() {
-    // Leg 0: starts at [-14, 0, -45], extends along -X (into corridor)
-    // Leg 1: turns right at end of Leg 0
-    // Leg 2: turns right again
-    const start = new THREE.Vector3(-14.0, 0.0, -45.0);
+    // Leg 0: starts at [-14.2, 0, -45], extends along -X
+    // Leg 1: turns right along -Z (stays strictly behind z <= -45, clear of Atrium)
+    // Leg 2: turns right again along +X
+    const start = new THREE.Vector3(-14.2, 0.0, -45.0);
 
     const legPos = [
       new THREE.Vector3(start.x, 0, start.z),
       new THREE.Vector3(start.x - this.legLength, 0, start.z),
-      new THREE.Vector3(start.x - this.legLength, 0, start.z + this.legLength),
+      new THREE.Vector3(start.x - this.legLength, 0, start.z - this.legLength),
     ];
 
     const legRot = [
       -Math.PI,           // heading -X
-      -Math.PI * 0.5,     // heading +Z (right turn)
+      Math.PI * 0.5,      // heading -Z (right turn)
       0,                  // heading +X (right turn again)
     ];
 

@@ -59,9 +59,9 @@ export class Atrium {
     const len = AZ0 - AZ1; // 70m
     const zMid = (AZ0 + AZ1) / 2; // -25m
 
-    const mStone = stoneMat({ albedo: [0.84, 0.82, 0.79], joint: 1.0 });
-    const mVestibuleStone = stoneMat({ albedo: [0.72, 0.72, 0.74], joint: 0.8 });
-    const mFloor = floorMat({ albedo: [0.81, 0.82, 0.83], polish: 0.95, pattern: 0 });
+    const mStone = stoneMat({ albedo: [0.81, 0.78, 0.73], joint: 1.0 });
+    const mVestibuleStone = stoneMat({ albedo: [0.68, 0.65, 0.61], joint: 0.8 });
+    const mFloor = floorMat({ albedo: [0.75, 0.72, 0.68], polish: 0.74, pattern: 0 });
 
     // 1. Main Floor
     const floorGeo = new THREE.PlaneGeometry(AW * 2, len);
@@ -149,7 +149,7 @@ export class Atrium {
 
     // Sky backdrop visible through ceiling slots
     const skyRoofGeo = new THREE.PlaneGeometry(AW * 2, len + 10);
-    const mSkyRoof = emitMat({ a: [0.92, 0.96, 1.0], b: [0.82, 0.90, 1.05], intensity: 3.5, y0: AH, y1: AH + 10 });
+    const mSkyRoof = emitMat({ a: [0.90, 0.89, 0.86], b: [0.76, 0.81, 0.86], intensity: 1.55, y0: AH, y1: AH + 10 });
     const skyRoof = new THREE.Mesh(skyRoofGeo, mSkyRoof);
     skyRoof.rotation.x = Math.PI / 2;
     skyRoof.position.set(0, AH + 5.0, zMid);
@@ -188,9 +188,9 @@ export class Atrium {
     farWallTop.layers.set(L_OPAQUE);
     this.root.add(farWallTop);
 
-    // Pure pale-blue sky backdrop beyond the far aperture
+    // Pure pale sky backdrop beyond the far aperture
     const skyApertureGeo = new THREE.PlaneGeometry(60, 50);
-    const mSkyAperture = emitMat({ a: [0.96, 0.98, 1.0], b: [0.72, 0.85, 0.98], intensity: 4.5, y0: 0, y1: 30 });
+    const mSkyAperture = emitMat({ a: [0.94, 0.90, 0.83], b: [0.74, 0.80, 0.87], intensity: 1.85, y0: 0, y1: 30 });
     const skyAperture = new THREE.Mesh(skyApertureGeo, mSkyAperture);
     skyAperture.position.set(0, 18, AZ1 - 12);
     skyAperture.layers.set(L_OPAQUE);

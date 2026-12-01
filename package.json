@@ -1,14 +1,16 @@
 {
   "name": "memory-palace-reborn",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "1.1.0",
+  "private": true,
+  "description": "The Memory Palace — Reborn: Non-Euclidean browser-based architectural memory space built with Three.js and custom WebGL2 shaders.",
+  "license": "MIT",
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "qa:shots": "node tools/shoot.mjs dist shots tools/steps-tour.json"
   },
-  "type": "module",
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/inter": "^5.3.0",

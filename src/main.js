@@ -13,12 +13,19 @@ class MemoryPalace {
   constructor() {
     this.canvas = document.getElementById('world');
     this.veil = document.getElementById('veil');
+    this.prologueEl = document.getElementById('prologue');
+    this.enterBtn = document.getElementById('enterPalace');
+    this.enterSilentBtn = document.getElementById('enterSilently');
     this.placeEl = document.getElementById('place');
     this.lineEl = document.getElementById('line');
+    this.lineZhEl = document.getElementById('lineZh');
+    this.lineEnEl = document.getElementById('lineEn');
     this.hintEl = document.getElementById('hint');
     this.captionEl = document.getElementById('caption');
     this.soundBtn = document.getElementById('sound');
+    this.soundTextEl = document.getElementById('soundText');
     this.cursorEl = document.getElementById('cursor');
+    this.spaceNavBtns = Array.from(document.querySelectorAll('.space-nav__btn'));
 
     this.renderer = null;
     this.scene = null;
@@ -32,106 +39,175 @@ class MemoryPalace {
     this.listening = null;
     this.corridor = null;
 
+    this.hasEntered = false;
     this.activeSpace = 0; // 0 = Atrium, 1 = Listening, 2 = Corridor
-    this.visitsToAtrium = 0;
     this.monolithDestination = 1; // 1 = Listening Room, 2 = Corridor
+    this.fade = 0;
 
-    // Portals
     this.portal = {
       active: true,
       matrix: new THREE.Matrix4(),
       plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 24.0),
-      show: (isRenderingPortal, state) => {
-        // Toggle visibility if needed during portal pass
-        return state;
-      }
+      show: (_isRenderingPortal, state) => state,
     };
 
     this.whispers = {
       0: [
-        'Memory does not obey geometry.',
-        'A room can feel larger inside than outside.',
-        'Architecture held in pure light.',
+        { zh: '记忆从不服从几何。', en: 'Memory does not obey geometry.' },
+        { zh: '厅堂之内，往往比外观更为辽阔。', en: 'A room can feel larger inside than outside.' },
+        { zh: '建筑悬停于光与时间之中。', en: 'Architecture held in pure light and stillness.' },
       ],
       1: [
-        'The room is listening too.',
-        'Walls breathe in harmonic rhythm.',
-        'Music reshaping stone and shadow.',
+        { zh: '整座房间都在安静地聆听。', en: 'The room is listening too.' },
+        { zh: '九十六道石翼随和声呼吸律动。', en: 'Stone fins breathe in harmonic rhythm.' },
+        { zh: '声波正在悄然重塑石墙与光影。', en: 'Music reshaping stone and shadow.' },
       ],
       2: [
-        'I have been here before, but something changed.',
-        'A corridor that quietly turns into itself.',
-        'The memory you kept is waiting ahead.',
-      ]
+        { zh: '仿佛曾来过此处，却有某些事物已然悄变。', en: 'I have been here before, yet something changed.' },
+        { zh: '向内折返的无尽回廊。', en: 'A corridor that quietly turns into itself.' },
+        { zh: '你所留存的片刻记忆，正在前方等待。', en: 'The memory you kept is waiting ahead.' },
+      ],
     };
-
-    this.currentWhisper = '';
-    this.whisperTimer = 4.0;
 
     this.init();
   }
 
   init() {
     window.palace = this;
-    // 1. WebGL2 Hardware Renderer
+
+    // Verify WebGL2 support gracefully
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (!probe) {
+      document.getElementById('fallback')?.removeAttribute('hidden');
+      document.getElementById('fallback')?.classList.add('on');
+      return;
+    }
+
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: false, // Lean pipeline handles antialiasing
+      antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
       depth: true,
     });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.renderer.toneMapping = THREE.NoToneMapping; // Composite shader handles ACES
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
 
     this.scene = new THREE.Scene();
-    this.renderer.setClearColor(0xf4f9ff, 1);
+    this.renderer.setClearColor(0x181512, 1);
 
-    // Architectural Camera: 45° vertical FOV
     this.cam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 350);
     this.scene.add(this.cam);
 
-    // 2. Render Pipeline
     this.pipeline = new Pipeline(this.renderer);
     this.pipeline.resize(window.innerWidth, window.innerHeight);
 
-    // 3. Audio Engine
     this.audio = new AudioEngine();
     this.setupAudioControls();
 
-    // 4. Spaces
     this.atrium = new Atrium(this.scene);
     this.listening = new ListeningRoom(this.scene);
     this.corridor = new InfiniteCorridor(this.scene);
 
-    // 5. Controls & Signature Keep Interaction
     this.controls = new ArchitecturalControls(this.cam, this.canvas);
     this.keep = new KeepInteraction(this.scene, this.cam, this.pipeline, this.corridor);
 
-    // 6. Projections Loading
     this.loadProjectProjections();
-
-    // 7. Event listeners
-    window.addEventListener('resize', () => this.onResize());
+    this.setupPrologue();
+    this.setupSpaceNavigation();
+    this.setupPointerTracking();
     this.setupDragAndDrop();
 
-    // Fade veil after startup
-    setTimeout(() => {
-      this.veil.classList.add('gone');
-      this.hintEl.classList.add('on');
-      setTimeout(() => this.hintEl.classList.remove('on'), 9000);
-    }, 450);
+    window.addEventListener('resize', () => this.onResize());
 
-    // Cursor tracking
-    window.addEventListener('pointermove', (e) => {
-      if (this.cursorEl) {
-        this.cursorEl.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
-      }
-    });
+    // Gently lift initial loading veil to reveal glowing prologue preview
+    setTimeout(() => {
+      this.veil?.classList.add('gone');
+    }, 350);
 
     this.clock = new THREE.Clock();
     this.animate();
+  }
+
+  setupPrologue() {
+    const enter = (withSound) => {
+      if (this.hasEntered) return;
+      this.hasEntered = true;
+      this.prologueEl?.classList.add('is-hidden');
+      document.body.classList.add('in-palace');
+      this.controls.isLocked = false;
+      this.keep.activate();
+
+      if (withSound) {
+        this.audio.init();
+        this.audio.resume();
+        this.updateSoundUI(true);
+      }
+
+      setTimeout(() => {
+        this.hintEl?.classList.add('on');
+        this.showWhisper('走入中庭光线深处，或驻足片刻留存视野。', 'Step into the light, or hold still to keep a moment.');
+        setTimeout(() => this.hintEl?.classList.remove('on'), 8500);
+      }, 650);
+    };
+
+    this.enterBtn?.addEventListener('click', () => enter(true));
+    this.enterSilentBtn?.addEventListener('click', () => enter(false));
+  }
+
+  setupSpaceNavigation() {
+    this.spaceNavBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetSpace = Number(btn.dataset.space);
+        if (!Number.isFinite(targetSpace)) return;
+        this.jumpToSpace(targetSpace);
+      });
+    });
+  }
+
+  jumpToSpace(targetSpace) {
+    if (!this.hasEntered) {
+      this.hasEntered = true;
+      this.prologueEl?.classList.add('is-hidden');
+      document.body.classList.add('in-palace');
+      this.controls.isLocked = false;
+      this.keep.activate();
+    }
+
+    this.keep.resetHold();
+    this.veil?.classList.add('flash');
+
+    setTimeout(() => {
+      if (targetSpace === 0) {
+        this.controls.teleportTo(0, this.controls.eyeHeight, 7.2, 0, 0.03);
+        this.activeSpace = 0;
+      } else if (targetSpace === 1) {
+        this.controls.teleportTo(400.0, 2.05, 9.6, 0, -0.08);
+        this.activeSpace = 1;
+      } else if (targetSpace === 2) {
+        this.controls.teleportTo(-20.0, this.controls.eyeHeight, -45.0, Math.PI / 2, 0.01);
+        this.activeSpace = 2;
+      }
+      this.onSpaceChanged(this.activeSpace);
+      this.veil?.classList.remove('flash');
+    }, 210);
+  }
+
+  setupPointerTracking() {
+    window.addEventListener('pointermove', (e) => {
+      document.body.classList.add('has-pointer');
+      if (this.cursorEl) {
+        this.cursorEl.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      }
+      const isInteractive = e.target instanceof Element && Boolean(e.target.closest('button, a, nav, .prologue'));
+      document.body.classList.toggle('ui-hover', isInteractive);
+    });
+
+    document.addEventListener('pointerleave', () => {
+      document.body.classList.remove('has-pointer');
+    });
   }
 
   loadProjectProjections() {
@@ -142,7 +218,7 @@ class MemoryPalace {
       loader.load(`${import.meta.env.BASE_URL}media/waterline.jpg`),
       loader.load(`${import.meta.env.BASE_URL}media/afterglow.jpg`),
     ];
-    textures.forEach(t => {
+    textures.forEach((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.magFilter = THREE.LinearFilter;
@@ -150,24 +226,20 @@ class MemoryPalace {
     U.uProj.value = textures;
   }
 
+  updateSoundUI(playing) {
+    if (!this.soundBtn || !this.soundTextEl) return;
+    this.soundBtn.classList.toggle('is-on', playing);
+    this.soundTextEl.textContent = playing ? '声景开启 · Sound on' : '声景关闭 · Sound off';
+  }
+
   setupAudioControls() {
-    this.soundBtn.addEventListener('click', () => {
+    this.soundBtn?.addEventListener('click', () => {
       const playing = this.audio.toggle();
-      this.soundBtn.textContent = playing ? 'Sound on' : 'Sound off';
+      this.updateSoundUI(playing);
       if (playing) {
-        this.showWhisper('The room begins to listen.');
+        this.showWhisper('建筑声景已开启。', 'The room begins to listen.');
       }
     });
-
-    // Auto-resume audio on first user click anywhere
-    const resumeOnInteraction = () => {
-      if (this.audio.ctx && this.audio.ctx.state === 'suspended') {
-        this.audio.resume();
-        this.soundBtn.textContent = 'Sound on';
-      }
-      window.removeEventListener('pointerdown', resumeOnInteraction);
-    };
-    window.addEventListener('pointerdown', resumeOnInteraction);
   }
 
   setupDragAndDrop() {
@@ -183,12 +255,13 @@ class MemoryPalace {
     window.addEventListener('drop', (e) => {
       e.preventDefault();
       this.cursorEl?.classList.remove('hot');
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      if (e.dataTransfer?.files?.[0]) {
         const file = e.dataTransfer.files[0];
         if (file.type.startsWith('audio/')) {
           this.audio.loadAudioFile(file);
-          this.soundBtn.textContent = 'Sound on';
-          this.showWhisper(`Playing ${file.name.replace(/\.[^/.]+$/, '')} through the architecture`);
+          this.updateSoundUI(true);
+          const cleanName = file.name.replace(/\.[^/.]+$/, '');
+          this.showWhisper(`正在通过建筑声场播放：${cleanName}`, `Playing ${cleanName} through the architecture.`);
         }
       }
     });
@@ -204,104 +277,105 @@ class MemoryPalace {
   }
 
   updatePortals() {
-    // Portal inside the Monolith (Atrium Z = -24.0, faces along +Z)
-    // Destination: Listening Room center (400, 0, 0) facing North
     const srcPos = new THREE.Vector3(0, 5.85, -24.0);
-    let dstPos = new THREE.Vector3(400.0, 5.85, -6.0);
+    const srcMat = new THREE.Matrix4().makeTranslation(srcPos.x, srcPos.y, srcPos.z);
 
     if (this.monolithDestination === 2) {
-      // Second time: Monolith opens into the Infinite Corridor!
-      dstPos = new THREE.Vector3(-14.0, 5.85, -45.0);
+      // Destination: Infinite Corridor entrance at (-14.2, 5.85, -45.0), looking down -X
+      const dstMat = new THREE.Matrix4()
+        .makeTranslation(-14.2, 5.85, -45.0)
+        .multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2));
+      this.portal.matrix.copy(dstMat).multiply(srcMat.clone().invert());
+      this.portal.plane.set(new THREE.Vector3(-1, 0, 0), -14.2);
+    } else {
+      // Destination: Listening Room south entrance at (400, 5.85, 9.2), looking north toward center (400, 0, 0)
+      const dstMat = new THREE.Matrix4().makeTranslation(400.0, 5.85, 9.2);
+      this.portal.matrix.copy(dstMat).multiply(srcMat.clone().invert());
+      this.portal.plane.set(new THREE.Vector3(0, 0, -1), 9.2);
     }
-
-    // Portal transformation matrix: Maps world in front of Monolith to destination
-    const srcMat = new THREE.Matrix4().makeTranslation(srcPos.x, srcPos.y, srcPos.z);
-    const dstMat = new THREE.Matrix4().makeTranslation(dstPos.x, dstPos.y, dstPos.z);
-    this.portal.matrix.copy(dstMat).multiply(srcMat.clone().invert());
-    this.portal.plane.set(new THREE.Vector3(0, 0, 1), 24.0);
   }
 
   checkSpaceTransitions() {
+    if (!this.hasEntered) return;
     const p = this.cam.position;
 
-    // 1. Check stepping through Monolith portal (Atrium Z = -24.0)
+    // 1. Monolith portal (Atrium Z = -24.0)
     if (this.activeSpace === 0 && Math.abs(p.x) < 2.5 && p.z < -23.8 && p.z > -24.5) {
       if (this.monolithDestination === 1) {
-        // Step into Listening Room
-        p.set(400.0, this.controls.eyeHeight, -6.0);
-        this.controls.targetPos.copy(p);
+        this.controls.teleportTo(400.0, 2.05, 9.6, 0, -0.08);
         this.activeSpace = 1;
-        this.monolithDestination = 2; // Next time, door leads somewhere different!
+        this.monolithDestination = 2;
         this.onSpaceChanged(1);
       } else {
-        // Step into Corridor
-        p.set(-14.0, this.controls.eyeHeight, -45.0);
-        this.controls.targetPos.copy(p);
+        this.controls.teleportTo(-15.5, this.controls.eyeHeight, -45.0, Math.PI / 2, 0.01);
         this.activeSpace = 2;
         this.onSpaceChanged(2);
       }
     }
 
-    // 2. Check returning from Listening Room portal
+    // 2. Return from Listening Room portal
     if (this.activeSpace === 1 && p.x > 396 && p.x < 404 && p.z < -11.5) {
-      // Step back out into Atrium
-      p.set(0, this.controls.eyeHeight, -21.0);
-      this.controls.targetPos.copy(p);
+      this.controls.teleportTo(0, this.controls.eyeHeight, -21.0, 0, 0.02);
       this.activeSpace = 0;
       this.onSpaceChanged(0);
     }
 
-    // 3. Check entering corridor from Atrium slot (X < -13.5, Z around -45)
+    // 3. Enter corridor from Atrium slot (X < -13.2, Z around -45)
     if (this.activeSpace === 0 && p.x < -13.2 && Math.abs(p.z - (-45.0)) < 2.0) {
       this.activeSpace = 2;
       this.onSpaceChanged(2);
     }
 
-    // 4. Check corridor loop completion (exiting doorway back to Atrium in afterglow)
+    // 4. Corridor loop completion -> Atrium in Afterglow
     if (this.activeSpace === 2 && this.corridor.turnsCompleted >= 3) {
       const legState = U.uLegState.value[this.corridor.currentLegIndex];
       if (legState && legState.z > 0.5) {
         const lp = p.clone().applyMatrix4(U.uLeg.value[this.corridor.currentLegIndex]);
         if (lp.x > 31.0) {
-          // Emerge into Atrium in Afterglow
-          p.set(0, this.controls.eyeHeight, -50.0);
-          this.controls.targetPos.copy(p);
+          this.controls.teleportTo(0, this.controls.eyeHeight, -50.0, Math.PI, 0.02);
           this.activeSpace = 0;
-          U.uAfter.value = 1.0; // Atrium has transitioned to afterglow!
+          U.uAfter.value = 1.0;
           this.onSpaceChanged(0);
-          this.showWhisper('The palace has returned to you in afterglow.');
+          this.showWhisper('殿堂在余晖中再次向你敞开。', 'The palace has returned to you in afterglow.');
         }
       }
     }
 
-    // Update corridor topology
     if (this.activeSpace === 2) {
       this.corridor.updateTopology(p);
     }
   }
 
   onSpaceChanged(space) {
-    const titles = ['I · The Atrium', 'II · The Listening Room', 'III · The Infinite Corridor'];
+    const titles = [
+      'I · 中庭  ·  THE ATRIUM',
+      'II · 聆听室  ·  THE LISTENING ROOM',
+      'III · 无尽回廊  ·  THE INFINITE CORRIDOR',
+    ];
     if (this.placeEl) {
-      this.placeEl.textContent = titles[space];
+      this.placeEl.textContent = titles[space] || titles[0];
     }
-    const whispers = this.whispers[space];
-    const pick = whispers[Math.floor(Math.random() * whispers.length)];
-    this.showWhisper(pick);
+    this.spaceNavBtns.forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.dataset.space) === space);
+    });
+    const list = this.whispers[space] || this.whispers[0];
+    const pick = list[Math.floor(Math.random() * list.length)];
+    this.showWhisper(pick.zh, pick.en);
   }
 
-  showWhisper(text) {
-    if (!this.lineEl) return;
-    this.lineEl.textContent = text;
+  showWhisper(zh, en = '') {
+    if (!this.lineEl || !this.lineZhEl || !this.lineEnEl) return;
+    this.lineZhEl.textContent = zh;
+    this.lineEnEl.textContent = en;
     this.lineEl.classList.add('on');
     clearTimeout(this.whisperTimeout);
     this.whisperTimeout = setTimeout(() => {
       this.lineEl.classList.remove('on');
-    }, 4500);
+    }, 4800);
   }
 
   updateExhibitCaptions() {
-    if (this.activeSpace !== 0) {
+    if (!this.hasEntered || this.activeSpace !== 0) {
       this.captionEl?.classList.remove('on');
       return;
     }
@@ -326,27 +400,27 @@ class MemoryPalace {
     const time = this.clock.getElapsedTime();
     U.uTime.value = time;
 
-    // 1. Audio update
     this.audio.update(dt, time);
+    this.controls.update(dt, time);
 
-    // 2. Controls & camera update
-    this.controls.update(dt);
-
-    // 3. Portals and space logic
     this.updatePortals();
     this.checkSpaceTransitions();
     this.updateExhibitCaptions();
 
-    // 4. Space animations
     this.listening.update(dt, time, this.audio.features);
 
-    // 5. Keep Interaction update
-    const isMoving = this.controls.keys.w || this.controls.keys.a || this.controls.keys.s || this.controls.keys.d || this.controls.isDragging;
-    this.keep.update(dt, isMoving, () => {
-      this.showWhisper('Moment kept.');
+    const isMoving =
+      this.controls.keys.w ||
+      this.controls.keys.a ||
+      this.controls.keys.s ||
+      this.controls.keys.d ||
+      this.controls.isDragging ||
+      Boolean(this.controls.glideTarget);
+
+    this.keep.update(dt, isMoving, this.controls.hasInteracted, () => {
+      this.showWhisper('此刻光影已化作玻璃中的记忆。', 'Moment kept in glass.');
     });
 
-    // 6. Pipeline render
     const captureTarget = this.keep.pendingCapture;
     this.keep.pendingCapture = null;
 
@@ -356,6 +430,7 @@ class MemoryPalace {
       capture: captureTarget,
       charge: this.keep.charge,
       flash: this.keep.flash,
+      fade: this.fade,
     });
   }
 }

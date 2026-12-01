@@ -28,9 +28,9 @@ const PREFILTER = /* glsl */ `uniform sampler2D tSrc; uniform vec2 uTexel; varyi
 void main(){
   vec3 c = texture2D(tSrc, vUv + uTexel*vec2(-.5,-.5)).rgb + texture2D(tSrc, vUv + uTexel*vec2(.5,-.5)).rgb
          + texture2D(tSrc, vUv + uTexel*vec2(-.5,.5)).rgb + texture2D(tSrc, vUv + uTexel*vec2(.5,.5)).rgb;
-  c *= .25; c = min(c, vec3(40.));
+  c *= .25; c = min(c, vec3(32.));
   float l = max(c.r, max(c.g, c.b));
-  float k = clamp((l - 1.6) / 2.4, 0., 1.); k *= k;
+  float k = clamp((l - 1.95) / 2.6, 0., 1.); k *= k;
   gl_FragColor = vec4(c * k, 1.);
 }`;
 const DOWN = /* glsl */ `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
@@ -150,8 +150,8 @@ void main(){
   c = c + uLift * (1. - c) * (1. - c);              // cool lift in the deepest values only
   c *= 1. - .16 * smoothstep(.25, 1.1, r2);         // quiet vignette
   c = toSRGB(c);
-  c += (ign(gl_FragCoord.xy + fract(uTime) * 91.) - .5) / 255. * 2.2;   // dither / grain
-  c = mix(c, vec3(.965, .976, .988), uFade);
+  c += (ign(gl_FragCoord.xy + fract(uTime) * 91.) - .5) / 255. * 1.8;   // dither / grain
+  c = mix(c, vec3(.095, .082, .070), uFade);
   gl_FragColor = vec4(c, 1.);
 }`;
 
@@ -171,12 +171,12 @@ export class Pipeline {
     this.mBlur = fsMat(BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.mVol = fsMat(VOLUME, {
       ...U, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
-      uCamPos: { value: new THREE.Vector3() }, uVolK: { value: 0.2 },
+      uCamPos: { value: new THREE.Vector3() }, uVolK: { value: 0.12 },
     });
     this.mComp = fsMat(COMPOSITE, {
-      tScene: { value: null }, tVol: { value: null }, tBloom: { value: null }, uExposure: { value: 1 }, uBloom: { value: 0.16 },
+      tScene: { value: null }, tVol: { value: null }, tBloom: { value: null }, uExposure: { value: 0.94 }, uBloom: { value: 0.085 },
       uCharge: { value: 0 }, uFlash: { value: 0 }, uTime: U.uTime, uRes: { value: new THREE.Vector2() },
-      uLift: { value: new THREE.Vector3(0.010, 0.020, 0.036) }, uFade: { value: 0 },
+      uLift: { value: new THREE.Vector3(0.018, 0.015, 0.012) }, uFade: { value: 0 },
     });
     this.reflCam = new THREE.PerspectiveCamera();
     this.reflCam.matrixAutoUpdate = false; this.reflCam.matrixWorldAutoUpdate = false;
